@@ -17,15 +17,18 @@ from PIL import Image
 
 
 def detect_plot_box(gray: np.ndarray) -> tuple[int, int, int, int]:
-    """Detect the darkest rectangular axis frame inside an image."""
+    """Detect the darkest thick rectangular axis frame inside an image.
+
+    Prefers pure-black frame strokes (gray < 40, density > 0.55) so thin gray
+    page column dividers next to plots are not mistaken for the plot border.
+    """
     h, w = gray.shape
-    dark = gray < 120
-    row_density = dark.mean(axis=1)
-    col_density = dark.mean(axis=0)
-    cand_rows = np.where(row_density > 0.35)[0]
-    cand_cols = np.where(col_density > 0.35)[0]
-    if len(cand_rows) >= 2 and len(cand_cols) >= 2:
-        return int(cand_cols[0]), int(cand_rows[0]), int(cand_cols[-1]), int(cand_rows[-1])
+    for thresh, dens in ((40, 0.55), (120, 0.35)):
+        dark = gray < thresh
+        cand_rows = np.where(dark.mean(axis=1) > dens)[0]
+        cand_cols = np.where(dark.mean(axis=0) > dens)[0]
+        if len(cand_rows) >= 2 and len(cand_cols) >= 2:
+            return int(cand_cols[0]), int(cand_rows[0]), int(cand_cols[-1]), int(cand_rows[-1])
     return int(0.12 * w), int(0.08 * h), int(0.95 * w), int(0.88 * h)
 
 
@@ -64,8 +67,8 @@ def main() -> None:
     gray = rgb.mean(axis=2)
     x0, y0, x1, y1 = args.bbox if args.bbox else detect_plot_box(gray)
 
-    # Trim 2 px inside frame border to avoid tracing axis spines
-    ix0, iy0, ix1, iy1 = x0 + 2, y0 + 2, x1 - 2, y1 - 2
+    # Trim 4 px inside frame border to avoid tracing thick axis spines
+    ix0, iy0, ix1, iy1 = x0 + 4, y0 + 4, x1 - 4, y1 - 4
     roi_rgb = rgb[iy0:iy1, ix0:ix1].astype(float)
     roi_gray = gray[iy0:iy1, ix0:ix1]
 
@@ -79,9 +82,10 @@ def main() -> None:
     ys_px = []
     for cx in range(0, mask.shape[1], max(1, args.step)):
         ys = np.where(mask[:, cx])[0]
-        if len(ys) > 0:
-            xs_px.append(ix0 + cx)
-            ys_px.append(iy0 + float(np.median(ys)))
+        if len(ys) == 0 or len(ys) > 0.45 * mask.shape[0]:
+            continue
+        xs_px.append(ix0 + cx)
+        ys_px.append(iy0 + float(np.median(ys)))
 
     if not xs_px:
         raise SystemExit("No curve pixels found. Try adjusting --bbox, --color/--color-tol, or --dark-thresh.")

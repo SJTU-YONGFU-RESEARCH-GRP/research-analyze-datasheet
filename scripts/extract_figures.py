@@ -330,7 +330,10 @@ def main() -> None:
 
     manifest, nums = extract_all(args.pdf, args.out_dir, dpi=args.dpi)
     missing = [n for n in range(1, max(nums) + 1) if n not in nums] if nums else []
-    print(f"Extracted {len(manifest)} total figures ({len(nums)} numbered: Figure {nums[0]}..{nums[-1]})")
+    if nums:
+        print(f"Extracted {len(manifest)} total figures ({len(nums)} numbered: Figure {nums[0]}..{nums[-1]})")
+    else:
+        print(f"Extracted {len(manifest)} total figures (0 plain-numbered; check section-numbered Figure X-Y captions)")
     if missing:
         print(f"WARNING: missing numbered figures: {missing}")
 

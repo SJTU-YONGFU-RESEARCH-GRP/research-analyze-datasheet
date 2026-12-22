@@ -79,6 +79,9 @@ bash "$SKILL/scripts/run_pipeline.sh" datasheets/<slug>.pdf datasheets
 # Build clean human-readable datasheet.md from structured bundle exports (zero raw page dumps)
 python3 "$SKILL/scripts/build_datasheet_md.py" datasheets/<slug>
 
+# Note: if running scripts manually (outside run_pipeline.sh), run build_bundle_docs.py AFTER verify_fidelity.py
+# so README.md badges show real verified metrics instead of "pending", and ensure tables/tables_manifest.json exists.
+
 # Pass 0: Scaffold directory tree + move/copy PDF + generate audit_manifest.json
 bash "$SKILL/scripts/scaffold_datasheet.sh" datasheets/<slug>.pdf datasheets
 python3 "$SKILL/scripts/audit_datasheet.py" datasheets/<slug>/datasheet.pdf \

@@ -46,10 +46,18 @@ def build_docs(bundle: Path) -> None:
 
     specs_pct = f"{fid['specs_check']['match_rate_pct']}%" if fid else "pending"
     specs_matched = f"{fid['specs_check']['matched_cells']}/{fid['specs_check']['checked_numeric_cells']}" if fid else "pending"
+    fid_color = "brightgreen" if fid else "lightgrey"
     pins_ok = f"{fid['pins_check']['pin_count_actual']}/{fid['pins_check']['pin_count_expected']}" if fid else "pending"
-    num_figs = f"{fid['figures_check']['extracted_numbered_figures']}/{fid['figures_check']['pdf_numbered_figures']}" if fid else str(sum(1 for f in figs if "num" in f))
+    sec_num_count = sum(1 for f in figs if "num" in f or str(f.get("label", "")).startswith("Figure "))
+    if fid and fid.get("figures_check", {}).get("pdf_numbered_figures", 0) > 0:
+        num_figs = f"{fid['figures_check']['extracted_numbered_figures']}/{fid['figures_check']['pdf_numbered_figures']}"
+    else:
+        num_figs = str(sec_num_count)
     sbd = next((f for f in figs if f["id"] == "figure_00_simplified_block"), None)
     fbd = next((f for f in figs if f["id"] == "figure_functional_block"), None)
+
+    def existing_links(items: list[tuple[str, str]]) -> str:
+        return " · ".join(f"[{label}](./{rel})" for label, rel in items if (bundle / rel).is_file())
 
     # 1. README.md
     readme = [
@@ -58,19 +66,37 @@ def build_docs(bundle: Path) -> None:
         f"[![Vendor](https://img.shields.io/badge/Vendor-{vendor.replace(' ', '_')}-CC0000.svg)](./datasheet.pdf)",
         f"[![Doc ID](https://img.shields.io/badge/Doc_ID-{doc_id}-blue.svg)](./datasheet.pdf)",
         f"[![Skill Version](https://img.shields.io/badge/skill-v{skill_ver}-blue.svg)](../../.agents/skills/research-analyze-datasheet/CHANGELOG.md)",
-        f"[![Fidelity](https://img.shields.io/badge/fidelity-{specs_pct.replace('%', '%25')}-brightgreen.svg)](./fidelity_report.json)",
+        f"[![Fidelity](https://img.shields.io/badge/fidelity-{specs_pct.replace('%', '%25')}-{fid_color}.svg)](./fidelity_report.json)" if fid else f"[![Fidelity](https://img.shields.io/badge/fidelity-pending-{fid_color}.svg)](./README.md)",
         "",
         f"**{title}**",
         "",
     ]
     if sbd:
         readme += [f"![{sbd['label']}](./{sbd['file']})", ""]
+    doc_links = existing_links([
+        ("datasheet.md", "datasheet.md"), ("summary.md", "summary.md"),
+        ("application.md", "application.md"), ("functional.md", "functional.md"),
+        ("timing.md", "timing.md"), ("layout.md", "layout.md"), ("equations.md", "equations.md"),
+    ])
+    core_links = existing_links([
+        ("specs.csv", "specs.csv"), ("specs.json", "specs.json"), ("pins.csv", "pins.csv"),
+        ("package.csv", "package.csv"), ("bom.csv", "bom.csv"), ("metadata.json", "metadata.json"),
+        ("revision_history.csv", "revision_history.csv"),
+    ])
+    ext_links = existing_links([
+        ("family.csv", "family.csv"), ("modes.csv", "modes.csv"), ("tape_reel.csv", "tape_reel.csv"),
+        ("tray.csv", "tray.csv"), ("plot_stats.csv", "plot_stats.csv"), ("equations.json", "equations.json"),
+        ("design_rules.json", "design_rules.json"), ("transfer_function.json", "transfer_function.json"),
+        ("related_docs.csv", "related_docs.csv"), ("chunks.jsonl", "chunks.jsonl"),
+    ])
+    readme += ["## Quick Navigation", ""]
+    if doc_links:
+        readme.append(f"- **Markdown Docs:** {doc_links}")
+    if core_links:
+        readme.append(f"- **Core CSV / JSON:** {core_links}")
+    if ext_links:
+        readme.append(f"- **Extended Exports:** {ext_links}")
     readme += [
-        "## Quick Navigation",
-        "",
-        "- **Markdown Docs:** [datasheet.md](./datasheet.md) · [summary.md](./summary.md) · [application.md](./application.md) · [functional.md](./functional.md) · [timing.md](./timing.md) · [layout.md](./layout.md) · [equations.md](./equations.md)",
-        "- **Core CSV / JSON:** [specs.csv](./specs.csv) · [specs.json](./specs.json) · [pins.csv](./pins.csv) · [package.csv](./package.csv) · [bom.csv](./bom.csv) · [metadata.json](./metadata.json) · [revision_history.csv](./revision_history.csv)",
-        "- **Extended Exports:** [family.csv](./family.csv) · [modes.csv](./modes.csv) · [tape_reel.csv](./tape_reel.csv) · [tray.csv](./tray.csv) · [plot_stats.csv](./plot_stats.csv) · [equations.json](./equations.json) · [design_rules.json](./design_rules.json) · [transfer_function.json](./transfer_function.json) · [related_docs.csv](./related_docs.csv) · [chunks.jsonl](./chunks.jsonl)",
         f"- **Assets:** [figures/](./figures/) (`{len(figs)}` crops, `{num_figs}` numbered) · [tables/](./tables/) (`{len(tbls)}` crops) · [plot_data/](./plot_data/) (`{len(plots)}` digitized) · [datasheet.pdf](./datasheet.pdf)",
         "",
         "## Verification Summary",
@@ -83,6 +109,16 @@ def build_docs(bundle: Path) -> None:
         f"| `plot_data/` | `{len(plots)}` digitized plots |",
         "",
     ]
+    if plots:
+        readme += [
+            "## Digitized Curves (`plot_data/`)",
+            "",
+            "| Figure | Title | Points | Scale |",
+            "| --- | --- | --- | --- |",
+        ]
+        for pl in plots:
+            readme.append(f"| `{pl.get('figure_id', '')}` | {pl.get('title', '')} | {pl.get('point_count', '')} | `{pl.get('xscale', 'linear')}` / `{pl.get('yscale', 'linear')}` |")
+        readme.append("")
     (bundle / "README.md").write_text("\n".join(readme), encoding="utf-8")
 
     # 2. summary.md
@@ -125,12 +161,13 @@ def build_docs(bundle: Path) -> None:
     (bundle / "application.md").write_text("\n".join(app), encoding="utf-8")
 
     # 4. functional.md
-    func = [
-        f"# {part} — Functional Architecture & Modes",
-        "",
-        "> See also [modes.csv](./modes.csv), [transfer_function.json](./transfer_function.json), and [design_rules.json](./design_rules.json).",
-        "",
-    ]
+    func_refs = existing_links([
+        ("modes.csv", "modes.csv"), ("transfer_function.json", "transfer_function.json"),
+        ("design_rules.json", "design_rules.json"),
+    ])
+    func = [f"# {part} — Functional Architecture & Modes", ""]
+    if func_refs:
+        func += [f"> See also {func_refs}.", ""]
     if fbd:
         func += [f"![{fbd['label']}](./{fbd['file']})", ""]
     fe = next((f for f in figs if f.get("num") == 52), None)

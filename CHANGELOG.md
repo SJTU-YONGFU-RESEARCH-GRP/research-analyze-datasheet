@@ -1,6 +1,6 @@
 # `research-analyze-datasheet` — Skill Changelog & Learnings (RSI Log)
 
-Current version: **`1.4.0`**
+Current version: **`1.5.0`**
 
 Whenever a new datasheet reveals an uncaptured output type, recurring PDF glyph glitch, table layout quirk, or script bug:
 1. Bump the version below (minor bump for new artifact/column, patch for bugfix/glyph rule).
@@ -10,6 +10,7 @@ Whenever a new datasheet reveals an uncaptured output type, recurring PDF glyph 
 
 | Version | Date | Source Datasheet | Learning / Change | Backfill Needed |
 | --- | --- | --- | --- | --- |
+| `1.5.0` | 2026-12-23 | `ref5025` | Hardened `build_bundle_docs.py` (filters dead optional links, uses `lightgrey` badge when `fidelity_report.json` is missing instead of `brightgreen` `pending`, counts section-numbered `Figure X-Y` captions, emits `Digitized Curves` table); tightened `digitize_plot.py` plot-box detection (`gray < 40`, `density > 0.55` before fallback) + 4 px border inset + vertical gridline suppression; prevented `extract_figures.py` `IndexError` on datasheets with only section-numbered `Figure X-Y` captions. | no (optional README refresh only) |
 | `1.4.0` | 2026-12-22 | `ads8588s` | Added deterministic `scripts/build_bundle_docs.py` (eliminates run-to-run variance across `README.md` and topic Markdown docs), fixed unnumbered figure sort order to `(page, id)` in `extract_figures.py`, and wired both into `run_pipeline.sh`. | yes (for bundles < `1.4.0`) |
 | `1.3.0` | 2026-12-22 | `ads8588s` | Added reusable `scripts/build_datasheet_md.py` (human-readable Markdown, zero raw page dumps) and one-shot `scripts/run_pipeline.sh` runner; banned raw `### Page N` code-fence dumps in `validate_datasheet.py`; fixed premature loop `break` skipping mechanical pages `pp. 59–61` in `extract_figures.py`. | yes (for bundles < `1.3.0`) |
 | `1.2.2` | 2026-12-22 | `ads8588s` | Replaced remaining hardcoded bbox for `figure_00_simplified_block.png` (and `figure_functional_block.png`) in `extract_figures.py` with dynamic heading + vector drawing bounds. | yes (for bundles < `1.2.2`) |
