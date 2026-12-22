@@ -39,10 +39,12 @@ def validate(bundle_dir: Path, strict: bool) -> list[str]:
                 errors.append(f"missing markdown file: {name}")
             continue
         try:
-            p.read_text(encoding="utf-8")
+            content = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             errors.append(f"invalid UTF-8: {name}")
             continue
+        if name == "datasheet.md" and re.search(r"^### Page \d+\s*$\n+(?:>.*\n+)*```text", content, re.MULTILINE):
+            errors.append("datasheet.md contains raw '### Page N' code-fence dumps; format as human-readable Markdown")
         errors.extend(check_links(p))
 
     for name in REQUIRED_JSON:

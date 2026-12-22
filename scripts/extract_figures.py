@@ -234,10 +234,18 @@ def extract_all(pdf_path: Path, out_dir: Path, dpi: int = 220) -> list[dict]:
             "type": ftype, "file": f"figures/{fid}.png", "bbox_pdf_pt": list(bbox), "dpi": dpi,
         })
 
-    # Detect presence of standard unnumbered pages in TI-style datasheets
-    p1_txt = doc[0].get_text("text")
-    if "Simplified Block Diagram" in p1_txt:
-        add_special("figure_00_simplified_block", "Simplified Block Diagram", "Simplified Block Diagram", 1, (265, 290, 585, 745), "block_diagram")
+    # Detect presence of standard unnumbered pages dynamically from heading + drawings union
+    p1 = doc[0]
+    sbd_hits = p1.search_for("Simplified Block Diagram")
+    if sbd_hits:
+        hy = sbd_hits[0].y0
+        drs = [d["rect"] for d in p1.get_drawings() if d["rect"].y0 >= hy - 2 and d["rect"].y1 < p1.rect.height - 50]
+        if drs:
+            x0 = max(24.0, min(r.x0 for r in drs) - 42.0)
+            y0 = max(48.0, hy - 6.0)
+            x1 = min(p1.rect.width - 24.0, max(r.x1 for r in drs) + 58.0)
+            y1 = min(p1.rect.height - 46.0, max(r.y1 for r in drs) + 18.0)
+            add_special("figure_00_simplified_block", "Simplified Block Diagram", "Simplified Block Diagram", 1, (x0, y0, x1, y1), "block_diagram")
     for idx in range(min(10, len(doc))):
         t = doc[idx].get_text("text")
         if "Pin Configuration and Functions" in t and "Top View" in t:
@@ -245,9 +253,21 @@ def extract_all(pdf_path: Path, out_dir: Path, dpi: int = 220) -> list[dict]:
             break
     for idx in range(len(doc)):
         t = doc[idx].get_text("text")
-        if "Functional Block Diagram" in t and "Detailed Description" in t:
-            add_special("figure_functional_block", "Functional Block Diagram", "Functional Block Diagram", idx + 1, (36, 295, 576, 745), "block_diagram")
-            break
+        if "Table of Contents" in t or "............" in t:
+            continue
+        if "8.2 Functional Block Diagram" in t or ("Functional Block Diagram" in t and "Detailed Description" in t):
+            pg = doc[idx]
+            fbd_hits = pg.search_for("Functional Block Diagram")
+            hy = fbd_hits[-1].y0 if fbd_hits else 295.0
+            drs = [d["rect"] for d in pg.get_drawings() if d["rect"].y0 >= hy - 2 and d["rect"].y1 < pg.rect.height - 50]
+            if drs:
+                x0 = max(24.0, min(r.x0 for r in drs) - 45.0)
+                y0 = max(48.0, hy - 6.0)
+                x1 = min(pg.rect.width - 24.0, max(r.x1 for r in drs) + 60.0)
+                y1 = min(pg.rect.height - 46.0, max(r.y1 for r in drs) + 18.0)
+                add_special("figure_functional_block", "Functional Block Diagram", "Functional Block Diagram", idx + 1, (x0, y0, x1, y1), "block_diagram")
+            else:
+                add_special("figure_functional_block", "Functional Block Diagram", "Functional Block Diagram", idx + 1, (36, hy - 6, 576, 745), "block_diagram")
         if "PACKAGE OUTLINE" in t:
             add_special("figure_mechanical_outline", "Package Outline", "Package Mechanical Outline", idx + 1, (24, 24, 588, 768), "mechanical")
         elif "EXAMPLE BOARD LAYOUT" in t:
@@ -293,7 +313,7 @@ def extract_all(pdf_path: Path, out_dir: Path, dpi: int = 220) -> list[dict]:
                 "bbox_pdf_pt": [round(x, 1) for x in bb], "dpi": dpi,
             })
 
-    manifest.sort(key=lambda e: (e.get("num", -1 if "00" in e["id"] else 999), e["id"]))
+    manifest.sort(key=lambda e: (e.get("num", -1 if "00" in e["id"] else 999), e.get("page", 999), e["id"]))
     (fig_dir / "figures_manifest.json").write_text(
         json.dumps({"figures": manifest, "numbered_count": len(seen_nums)}, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",

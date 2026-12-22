@@ -73,6 +73,12 @@ All helper scripts live under `.agents/skills/research-analyze-datasheet/scripts
 ```bash
 SKILL=.agents/skills/research-analyze-datasheet
 
+# One-shot pipeline runner (scaffold -> audit -> extract_figures -> build_datasheet_md -> verify_fidelity -> validate -> check_backfill -> scorecard)
+bash "$SKILL/scripts/run_pipeline.sh" datasheets/<slug>.pdf datasheets
+
+# Build clean human-readable datasheet.md from structured bundle exports (zero raw page dumps)
+python3 "$SKILL/scripts/build_datasheet_md.py" datasheets/<slug>
+
 # Pass 0: Scaffold directory tree + move/copy PDF + generate audit_manifest.json
 bash "$SKILL/scripts/scaffold_datasheet.sh" datasheets/<slug>.pdf datasheets
 python3 "$SKILL/scripts/audit_datasheet.py" datasheets/<slug>/datasheet.pdf \
