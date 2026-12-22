@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-REQUIRED_MD = ["datasheet.md", "summary.md", "application.md", "functional.md", "timing.md", "layout.md"]
+REQUIRED_MD = ["README.md", "datasheet.md", "summary.md", "application.md", "functional.md", "timing.md", "layout.md"]
 REQUIRED_JSON = ["metadata.json", "specs.json", "audit_manifest.json"]
 REQUIRED_CSV = ["specs.csv", "pins.csv", "package.csv", "bom.csv", "revision_history.csv"]
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")

@@ -33,6 +33,7 @@ For a datasheet at `{repo}/datasheets/<slug>.pdf`:
 datasheets/
 ├── DATASHEETS.md                      # Master index (one row per analyzed datasheet)
 └── <slug>/                            # Lowercase slug from part number / PDF basename
+    ├── README.md                      # Default GitHub folder landing page (navigation, badges, fidelity status)
     ├── datasheet.pdf                  # Original PDF (regular file, not symlink)
     ├── datasheet.md                   # Exact verbatim wording + section hierarchy + tables + figures + LaTeX equations
     ├── summary.md                     # Quick-start engineering digest, headline specs, family comparison
@@ -76,6 +77,9 @@ SKILL=.agents/skills/research-analyze-datasheet
 bash "$SKILL/scripts/scaffold_datasheet.sh" datasheets/<slug>.pdf datasheets
 python3 "$SKILL/scripts/audit_datasheet.py" datasheets/<slug>/datasheet.pdf \
   --out datasheets/<slug>/audit_manifest.json
+
+# Pass 1: Caption-anchored extraction of ALL numbered & key structural figures (never hardcoded grids)
+python3 "$SKILL/scripts/extract_figures.py" datasheets/<slug>/datasheet.pdf datasheets/<slug>
 
 # Optional: Render specific pages or high-DPI crops for visual QA / vector figures
 python3 "$SKILL/scripts/render_page_clip.py" datasheets/<slug>/datasheet.pdf \
@@ -145,7 +149,7 @@ Track every step before finishing:
 
 1. **Verbatim first, structured second:** `datasheet.md` is the authoritative exact transcription of wording, units, conditions, and footnotes. Structured files (`specs.csv`, `specs.json`, `pins.csv`, `bom.csv`, `plot_data/*.csv`) derive strictly from verified values — never invent or silently drop missing cells (use empty string or `null`, never fabricate).
 2. **Preserve test conditions & test levels:** A spec value without `test_conditions`, `test_level` (e.g., TI `A` / `B` / `C`), and `footnotes` is incomplete.
-3. **Never drop vector content:** Block diagrams, pinouts, timing diagrams, schematics, and PCB layouts are frequently vector paths — always crop from high-DPI page renders (`render_page_clip.py`).
+3. **Never drop vector content or use hardcoded figure grids:** Block diagrams, pinouts, timing diagrams, schematics, and PCB layouts are frequently vector paths — always run `scripts/extract_figures.py` (caption-anchored) rather than ad-hoc grid coordinates. Pass 4 verifies both `extracted_numbered == pdf_numbered` and caption identity inside each crop bbox.
 4. **Separate datasheet facts from engineering notes:** In `summary.md` and `application.md`, clearly mark any derived calculation or checklist item that is not verbatim from the vendor PDF.
 5. **UTF-8 & clean GFM:** All Markdown and CSV files must be valid UTF-8. Use Unicode symbols (`Ω`, `µ`, `°C`, `±`, `→`, `×`) in prose/tables and reserve `$...$` / `$$...$$` for multi-term equations.
 6. **Optional sections / legal boilerplate:** Retain Sections such as `Mechanical, Packaging, and Orderable Information` in `package.csv` + cropped mechanical outline PNGs in `figures/`, and preserve key disclaimers/ESD cautions verbatim at the end of `datasheet.md`.

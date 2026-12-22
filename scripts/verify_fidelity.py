@@ -113,7 +113,7 @@ def check_specs(bundle: Path, page_norms: list[str]) -> dict:
     }
 
 
-def check_figures(bundle: Path) -> dict:
+def check_figures(bundle: Path, doc: fitz.Document) -> dict:
     fig_dir = bundle / "figures"
     flagged = []
     checked = 0
@@ -131,7 +131,44 @@ def check_figures(bundle: Path) -> dict:
         hot = {k: round(v, 3) for k, v in edges.items() if v > 0.35}
         if hot:
             flagged.append({"file": png.name, "dark_edges": hot})
-    return {"checked_pngs": checked, "possible_clipped_edges": flagged}
+
+    # Completeness & caption-identity verification against PDF
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import extract_figures as ef  # noqa: E402
+
+    pdf_nums = set()
+    for i in range(len(doc)):
+        for cap in ef.find_figure_captions(doc[i]):
+            pdf_nums.add(cap["num"])
+
+    manifest_path = fig_dir / "figures_manifest.json"
+    extracted_nums = set()
+    caption_mismatches = []
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for entry in manifest.get("figures", []):
+            num = entry.get("num")
+            if num is None:
+                continue
+            extracted_nums.add(num)
+            pg = entry["page"] - 1
+            bb = entry.get("bbox_pdf_pt")
+            if 0 <= pg < len(doc) and bb and len(bb) == 4:
+                clip_txt = doc[pg].get_text("text", clip=fitz.Rect(*bb))
+                if f"Figure {num}." not in clip_txt and f"Figure {num} " not in clip_txt:
+                    caption_mismatches.append({"file": entry["file"], "expected": f"Figure {num}", "page": entry["page"]})
+
+    missing_nums = sorted(pdf_nums - extracted_nums)
+    return {
+        "checked_pngs": checked,
+        "possible_clipped_edges": flagged,
+        "pdf_numbered_figures": len(pdf_nums),
+        "extracted_numbered_figures": len(extracted_nums),
+        "missing_numbered_figures": missing_nums,
+        "caption_mismatches": caption_mismatches,
+    }
 
 
 def check_plot_data(bundle: Path) -> dict:
@@ -182,7 +219,7 @@ def main() -> None:
         "page_count": len(doc),
         "pins_check": check_pins(bundle, page_norms, meta),
         "specs_check": check_specs(bundle, page_norms),
-        "figures_check": check_figures(bundle),
+        "figures_check": check_figures(bundle, doc),
         "plot_data_check": check_plot_data(bundle),
     }
 
@@ -196,10 +233,22 @@ def main() -> None:
     print(f"Fidelity report -> {out_path}")
     print(f"  pins.csv:   {pc['pin_count_actual']}/{pc['pin_count_expected']} pins, dups={len(pc['duplicates'])}, unmatched_names={len(pc['unmatched_pin_names'])}")
     print(f"  specs.csv:  {sc['matched_cells']}/{sc['checked_numeric_cells']} numeric cells matched ({sc['match_rate_pct']}%), unmatched={len(sc['unmatched_cells'])}")
-    print(f"  figures:    {fc['checked_pngs']} checked, possible_clipped_edges={len(fc['possible_clipped_edges'])}")
+    print(
+        f"  figures:    {fc['checked_pngs']} checked, "
+        f"numbered={fc['extracted_numbered_figures']}/{fc['pdf_numbered_figures']}, "
+        f"missing={len(fc['missing_numbered_figures'])}, "
+        f"caption_mismatches={len(fc['caption_mismatches'])}, "
+        f"possible_clipped_edges={len(fc['possible_clipped_edges'])}"
+    )
     print(f"  plot_data:  {dc['plots_checked']} plots checked, issues={len(dc['issues'])}")
 
-    if not pc["count_ok"] or pc["duplicates"] or dc["issues"]:
+    if (
+        not pc["count_ok"]
+        or pc["duplicates"]
+        or dc["issues"]
+        or fc["missing_numbered_figures"]
+        or fc["caption_mismatches"]
+    ):
         sys.exit(1)
 
 
